@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FocusHub Pro - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+        
+        :root {
+            --primary-color: #3b82f6;
+            --glass-opacity: 0.1;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #020617;
+            background-image: url('https://i.pinimg.com/736x/23/67/26/236726b5caf4cffc406756c1792ffdd9.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            min-height: 100vh;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden; 
+            position: relative;
+            margin: 0;
+            transition: background-image 0.5s ease;
+        }
+
+        .bg-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.3);
+            z-index: -1;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 2rem;
+            align-items: flex-start;
+            justify-content: center;
+            width: 100%;
+            max-width: 1400px;
+            padding: 20px;
+            z-index: 10;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, var(--glass-opacity)); 
+            backdrop-filter: blur(12px) saturate(160%);
+            -webkit-backdrop-filter: blur(12px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            transition: background 0.3s ease, border 0.3s ease, opacity 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            will-change: left, top, width, height;
+        }
+
+        #timerSection { width: 500px; height: 620px; }
+        #todoSection { width: 450px; height: 620px; }
+        #todoSection.hidden-todo { display: none !important; }
+
+        /* Kéo di chuyển */
+        .drag-handle {
+            display: none;
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0.3;
+            cursor: move;
+            z-index: 30;
+            padding: 5px 15px;
+        }
+
+        /* Tay nắm thay đổi kích thước */
+        .resize-handle {
+            display: none;
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            width: 30px;
+            height: 30px;
+            cursor: nwse-resize;
+            z-index: 100;
+            background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.2) 50%);
+            border-bottom-right-radius: 2.5rem;
+        }
+
+        body.minimal-mode .glass-card {
+            position: fixed; 
+            z-index: 50;
+            user-select: none;
+        }
+        
+        body.minimal-mode .drag-handle,
+        body.minimal-mode .resize-handle { display: block; }
+        
+        body.minimal-mode #modeButtons { display: none !important; }
+        body.minimal-mode #timerLabel { margin-top: 2rem; }
+
+        .timer-display {
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.05em;
+            font-size: clamp(2rem, 35cqi, 12rem);
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        #timerSection { container-type: size; }
+
+        .btn-action {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .btn-action:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.2);
+            box-shadow: 0 0 20px var(--primary-color);
+        }
+
+        .primary-bg { background-color: var(--primary-color); }
+        .primary-text { color: var(--primary-color); }
+        .primary-border { border-color: var(--primary-color); }
+        
+        #errorOverlay, #settingsOverlay, #confirmOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #errorOverlay.active, #settingsOverlay.active, #confirmOverlay.active { display: flex; }
+
+        .modal-box {
+            animation: bounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+
+        .no-drag { 
+            cursor: default !important; 
+            pointer-events: auto !important;
+        }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
+        .color-picker-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .color-picker-btn.active { border-color: white; transform: scale(1.2); }
+        
+        #customColorPicker, #bgUploadInput {
+            width: 0;
+            height: 0;
+            visibility: hidden;
+            position: absolute;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-overlay"></div>
+
+    <!-- Thông báo lỗi vị trí -->
+    <div id="errorOverlay">
+        <div class="glass-card modal-box p-8 w-[350px] text-center border-red-500/50 bg-black/40" style="--glass-opacity: 0.9;">
+            <div class="w-20 h-20 bg-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fas fa-exclamation-circle text-4xl"></i>
+            </div>
+            <h3 class="text-xl font-bold mb-2" id="errorTitle">Vị trí không hợp lệ!</h3>
+            <p class="text-sm opacity-80 mb-8 px-4" id="errorDesc">Khung đã bị di chuyển ra ngoài vùng nhìn thấy.</p>
+            <div class="flex flex-col gap-3">
+                <button onclick="fixFramePosition()" class="w-full py-4 primary-bg rounded-2xl font-bold hover:brightness-110 shadow-xl shadow-blue-500/20 no-drag" id="resetPosBtn">Reset vị trí</button>
+                <button onclick="hideError()" class="w-full py-3 bg-white/5 rounded-xl text-sm opacity-50 no-drag" id="ignoreBtn">Bỏ qua</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo xác nhận xóa -->
+    <div id="confirmOverlay">
+        <div class="glass-card modal-box p-8 w-[350px] text-center border-white/20 bg-slate-900/90 shadow-2xl" style="--glass-opacity: 1;">
+            <div class="w-16 h-16 bg-orange-500/20 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fas fa-trash-alt text-2xl"></i>
+            </div>
+            <h3 class="text-xl font-bold mb-2" id="confirmTitle">Xóa tất cả?</h3>
+            <p class="text-sm opacity-60 mb-8 px-4" id="confirmDesc">Bạn có chắc chắn muốn xóa sạch danh sách nhiệm vụ không?</p>
+            <div class="flex flex-col gap-3">
+                <button onclick="clearAllTodos()" class="w-full py-4 bg-red-500 rounded-2xl font-bold hover:bg-red-600 transition-colors no-drag shadow-lg shadow-red-500/20" id="confirmOkBtn">Chắc chắn</button>
+                <button onclick="hideConfirm()" class="w-full py-3 bg-white/5 rounded-xl text-sm font-medium hover:bg-white/10 transition-colors no-drag" id="confirmCancelBtn">Từ từ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bảng Cài đặt -->
+    <div id="settingsOverlay">
+        <div class="glass-card modal-box p-8 w-[450px] border-white/20 bg-slate-900/90 shadow-2xl" style="--glass-opacity: 1;">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold flex items-center gap-2">
+                    <i class="fas fa-sliders-h primary-text"></i> <span id="settingsTitle">Cài đặt Dashboard</span>
+                </h3>
+                <button onclick="toggleSettings()" class="opacity-50 hover:opacity-100 no-drag"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="space-y-6">
+                <div class="space-y-4">
+                    <h4 class="text-xs uppercase tracking-widest opacity-40 font-bold" id="uiSectionLabel">Giao diện</h4>
+                    
+                    <div class="flex flex-col gap-3 bg-white/5 p-4 rounded-2xl no-drag">
+                        <label class="text-sm flex items-center gap-2">
+                            <i class="fas fa-language opacity-50"></i> <span id="langLabel">Ngôn ngữ</span>
+                        </label>
+                        <select id="langSelect" onchange="changeLang(this.value)" class="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm outline-none focus:primary-border w-full appearance-none cursor-pointer">
+                            <option value="vi" class="bg-slate-800">Tiếng Việt</option>
+                            <option value="en" class="bg-slate-800">English</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-3 bg-white/5 p-4 rounded-2xl">
+                        <label class="text-sm" id="primaryColorLabel">Màu chủ đạo</label>
+                        <div class="flex items-center gap-3 no-drag" id="colorPickerContainer">
+                            <div class="flex gap-2" id="presetColors">
+                                <div class="color-picker-btn active" style="background: #3b82f6;" data-color="#3b82f6"></div>
+                                <div class="color-picker-btn" style="background: #ef4444;" data-color="#ef4444"></div>
+                                <div class="color-picker-btn" style="background: #a855f7;" data-color="#a855f7"></div>
+                                <div class="color-picker-btn" style="background: #eab308;" data-color="#eab308"></div>
+                                <div class="color-picker-btn" style="background: #10b981;" data-color="#10b981"></div>
+                            </div>
+                            <div class="h-6 w-[1px] bg-white/10 mx-1"></div>
+                            <div class="relative">
+                                <label for="customColorPicker" class="color-picker-btn bg-white/10 hover:bg-white/20 transition-all border-dashed border-white/30" id="customColorLabel">
+                                    <i class="fas fa-eye-dropper text-[10px] opacity-50"></i>
+                                </label>
+                                <input type="color" id="customColorPicker">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 no-drag">
+                        <div class="flex justify-between text-sm">
+                            <label id="opacityLabel">Độ mờ khung</label>
+                            <span id="opacityVal">5%</span>
+                        </div>
+                        <input type="range" id="opacityInput" min="0.01" max="0.3" step="0.01" class="w-full accent-blue-500">
+                    </div>
+
+                    <div class="space-y-2 no-drag">
+                        <label class="text-sm" id="bgLabel">Hình nền</label>
+                        <div class="flex flex-col gap-2">
+                            <div class="flex gap-2">
+                                <input type="text" id="bgInput" placeholder="URL ảnh..." class="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm outline-none focus:primary-border">
+                                <label for="bgUploadInput" class="px-4 py-3 bg-white/10 rounded-xl cursor-pointer hover:bg-white/20 transition-all flex items-center justify-center">
+                                    <i class="fas fa-upload text-sm"></i>
+                                </label>
+                                <input type="file" id="bgUploadInput" accept="image/*">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between bg-white/5 p-3 rounded-2xl no-drag">
+                        <label class="text-sm" id="toggleTodoLabel">Hiện khung nhiệm vụ</label>
+                        <button onclick="toggleTodoDisplay()" id="todoToggle" class="w-12 h-6 bg-blue-600 rounded-full relative transition-all">
+                            <div class="absolute w-4 h-4 bg-white rounded-full top-1 left-7 transition-all" id="todoToggleCircle"></div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <h4 class="text-xs uppercase tracking-widest opacity-40 font-bold" id="timerSectionLabel">Thời gian (Phút)</h4>
+                    <div class="grid grid-cols-3 gap-3 no-drag">
+                        <div class="space-y-1">
+                            <label class="text-[10px] opacity-50 text-center block" id="labelPomo">Học</label>
+                            <input type="number" id="pomoInput" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-center outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] opacity-50 text-center block" id="labelShort">Nghỉ</label>
+                            <input type="number" id="shortInput" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-center outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] opacity-50 text-center block" id="labelLong">Dài</label>
+                            <input type="number" id="longInput" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-center outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="saveSettings()" class="w-full py-4 primary-bg rounded-2xl font-bold hover:brightness-110 active:scale-95 transition-all no-drag" id="saveBtn">
+                    Cập nhật cài đặt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- Đồng hồ -->
+        <div class="glass-card p-10 flex flex-col items-center shadow-2xl" id="timerSection">
+            <div class="drag-handle"><i class="fas fa-ellipsis-v"></i><i class="fas fa-ellipsis-v ml-0.5"></i></div>
+            <div class="resize-handle"></div>
+            
+            <button onclick="toggleMinimalMode()" class="absolute top-6 left-6 text-white/30 hover:text-white transition no-drag z-20">
+                <i class="fas fa-eye-slash text-xl" id="minimalIcon"></i>
+            </button>
+            <button onclick="toggleSettings()" class="absolute top-6 right-6 text-white/30 hover:text-white transition no-drag z-20">
+                <i class="fas fa-cog text-xl"></i>
+            </button>
+            
+            <h1 class="text-xl font-semibold mb-6 opacity-60 uppercase tracking-widest mt-4 no-drag" id="timerLabel">Tập trung</h1>
+            
+            <div class="flex-1 flex items-center justify-center w-full overflow-hidden pointer-events-none">
+                <div class="timer-display font-extrabold text-white" id="timerDisplay">25:00</div>
+            </div>
+            
+            <div class="flex gap-6 mb-10 no-drag" id="controlButtons">
+                <button onclick="toggleTimer()" id="playBtn" class="btn-action w-16 h-16 rounded-full primary-bg flex items-center justify-center text-xl shadow-lg">
+                    <i class="fas fa-play" id="playIcon"></i>
+                </button>
+                <button onclick="resetTimer()" class="btn-action w-16 h-16 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-xl">
+                    <i class="fas fa-redo"></i>
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-2 w-full mt-auto no-drag pb-4" id="modeButtons">
+                <button onclick="setTime('pomo')" id="btnPomo" class="text-[10px] py-3 rounded-xl bg-white/10 font-bold uppercase">Pomo</button>
+                <button onclick="setTime('short')" id="btnShort" class="text-[10px] py-3 rounded-xl bg-white/5 uppercase">Nghỉ</button>
+                <button onclick="setTime('long')" id="btnLong" class="text-[10px] py-3 rounded-xl bg-white/5 uppercase">Dài</button>
+            </div>
+        </div>
+
+        <!-- Nhiệm vụ -->
+        <div class="glass-card p-8 flex flex-col shadow-2xl" id="todoSection">
+            <div class="drag-handle"><i class="fas fa-ellipsis-v"></i><i class="fas fa-ellipsis-v ml-0.5"></i></div>
+            <div class="resize-handle"></div>
+
+            <h2 class="text-2xl font-bold mb-6 flex items-center gap-3 no-drag">
+                <i class="fas fa-clipboard-check primary-text"></i> 
+                <span id="todoLabel">Nhiệm vụ</span>
+            </h2>
+            <div class="flex gap-3 mb-6 no-drag">
+                <input type="text" id="todoInput" placeholder="Việc cần hoàn thành..." class="flex-1 bg-white/5 border border-white/10 rounded-2xl px-5 py-4 outline-none text-lg focus:primary-border transition-all">
+                <button onclick="addTodo()" class="add-btn primary-bg w-14 h-14 rounded-2xl flex items-center justify-center text-xl shadow-lg shrink-0">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-hidden flex flex-col">
+                <div class="space-y-3 overflow-y-auto flex-1 pr-2 no-drag" id="todoList"></div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-white/10 flex justify-between items-center text-sm opacity-50 no-drag">
+                <span id="todoCount">0 việc</span>
+                <button onclick="showConfirm()" class="hover:text-red-400 transition font-bold" id="clearAllBtn">Xóa sạch</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const i18n = {
+            vi: {
+                timerLabel: "Tập trung",
+                timerShort: "Nghỉ",
+                timerLong: "Nghỉ dài",
+                todoLabel: "Nhiệm vụ",
+                todoPlaceholder: "Việc cần hoàn thành...",
+                todoEmpty: "Hiện không có nhiệm vụ nào...",
+                todoCount: "việc",
+                clearAll: "Xóa sạch",
+                settingsTitle: "Cài đặt Dashboard",
+                uiSection: "Giao diện",
+                langLabel: "Ngôn ngữ",
+                primaryColor: "Màu chủ đạo",
+                opacity: "Độ mờ khung",
+                background: "Hình nền",
+                bgPlaceholder: "Dán URL ảnh...",
+                bgLocal: "[Ảnh cục bộ]",
+                showTodo: "Hiện khung nhiệm vụ",
+                timerSection: "Thời gian (Phút)",
+                labelPomo: "Học",
+                labelShort: "Nghỉ",
+                labelLong: "Dài",
+                saveBtn: "Cập nhật cài đặt",
+                errorTitle: "Vị trí không hợp lệ!",
+                errorDesc: "Khung đã bị di chuyển ra ngoài vùng nhìn thấy.",
+                resetPos: "Reset vị trí",
+                ignore: "Bỏ qua",
+                confirmTitle: "Xóa tất cả?",
+                confirmDesc: "Bạn có chắc chắn muốn xóa sạch danh sách nhiệm vụ không?",
+                confirmOk: "Chắc chắn",
+                confirmCancel: "Từ từ"
+            },
+            en: {
+                timerLabel: "Focus",
+                timerShort: "Short Break",
+                timerLong: "Long Break",
+                todoLabel: "Tasks",
+                todoPlaceholder: "Task to complete...",
+                todoEmpty: "No tasks at the moment...",
+                todoCount: "tasks",
+                clearAll: "Clear All",
+                settingsTitle: "Dashboard Settings",
+                uiSection: "Interface",
+                langLabel: "Language",
+                primaryColor: "Primary Color",
+                opacity: "Glass Opacity",
+                background: "Background",
+                bgPlaceholder: "Paste image URL...",
+                bgLocal: "[Local Image]",
+                showTodo: "Show Todo Panel",
+                timerSection: "Timer (Minutes)",
+                labelPomo: "Focus",
+                labelShort: "Short",
+                labelLong: "Long",
+                saveBtn: "Apply Settings",
+                errorTitle: "Invalid Position!",
+                errorDesc: "The frame was moved out of view.",
+                resetPos: "Reset Position",
+                ignore: "Ignore",
+                confirmTitle: "Clear all tasks?",
+                confirmDesc: "Are you sure you want to clear your entire task list?",
+                confirmOk: "Confirm",
+                confirmCancel: "Wait"
+            }
+        };
+
+        let config = { 
+            lang: 'vi',
+            pomo: 25, short: 5, long: 15, 
+            isMinimal: false,
+            opacity: 0.05,
+            primaryColor: '#3b82f6',
+            background: 'https://i.pinimg.com/736x/23/67/26/236726b5caf4cffc406756c1792ffdd9.jpg',
+            showTodo: true
+        };
+
+        let currentMode = 'pomo';
+        let timeLeft = config.pomo * 60;
+        let timerId = null;
+        let isRunning = false;
+        let todos = [];
+
+        function changeLang(lang) {
+            config.lang = lang;
+            applyConfig();
+            renderTodos();
+        }
+
+        function applyConfig() {
+            const t = i18n[config.lang];
+            document.getElementById('timerLabel').textContent = 
+                currentMode === 'pomo' ? t.timerLabel : (currentMode === 'short' ? t.timerShort : t.timerLong);
+            document.getElementById('todoLabel').textContent = t.todoLabel;
+            document.getElementById('todoInput').placeholder = t.todoPlaceholder;
+            document.getElementById('clearAllBtn').textContent = t.clearAll;
+            document.getElementById('settingsTitle').textContent = t.settingsTitle;
+            document.getElementById('uiSectionLabel').textContent = t.uiSection;
+            document.getElementById('langLabel').textContent = t.langLabel;
+            document.getElementById('primaryColorLabel').textContent = t.primaryColor;
+            document.getElementById('opacityLabel').textContent = t.opacity;
+            document.getElementById('bgLabel').textContent = t.background;
+            document.getElementById('bgInput').placeholder = t.bgPlaceholder;
+            document.getElementById('toggleTodoLabel').textContent = t.showTodo;
+            document.getElementById('timerSectionLabel').textContent = t.timerSection;
+            document.getElementById('labelPomo').textContent = t.labelPomo;
+            document.getElementById('labelShort').textContent = t.labelShort;
+            document.getElementById('labelLong').textContent = t.labelLong;
+            document.getElementById('saveBtn').textContent = t.saveBtn;
+            document.getElementById('errorTitle').textContent = t.errorTitle;
+            document.getElementById('errorDesc').textContent = t.errorDesc;
+            document.getElementById('resetPosBtn').textContent = t.resetPos;
+            document.getElementById('ignoreBtn').textContent = t.ignore;
+            
+            // Confirm Modal texts
+            document.getElementById('confirmTitle').textContent = t.confirmTitle;
+            document.getElementById('confirmDesc').textContent = t.confirmDesc;
+            document.getElementById('confirmOkBtn').textContent = t.confirmOk;
+            document.getElementById('confirmCancelBtn').textContent = t.confirmCancel;
+
+            document.getElementById('langSelect').value = config.lang;
+
+            document.documentElement.style.setProperty('--primary-color', config.primaryColor);
+            document.documentElement.style.setProperty('--glass-opacity', config.opacity);
+            document.body.style.backgroundImage = `url('${config.background}')`;
+            
+            const todoFrame = document.getElementById('todoSection');
+            if(todoFrame) todoFrame.classList.toggle('hidden-todo', !config.showTodo);
+            
+            const toggle = document.getElementById('todoToggle');
+            const circle = document.getElementById('todoToggleCircle');
+            if(toggle) toggle.style.backgroundColor = config.showTodo ? config.primaryColor : 'rgba(255,255,255,0.1)';
+            if(circle) circle.style.left = config.showTodo ? '1.75rem' : '0.25rem';
+        }
+
+        function makeInteractable(el) {
+            let startX, startY, startW, startH, startTop, startLeft;
+            let isDragging = false;
+            let isResizing = false;
+            const resizer = el.querySelector('.resize-handle');
+
+            resizer.addEventListener('mousedown', (e) => {
+                if (!config.isMinimal) return;
+                e.stopPropagation();
+                e.preventDefault();
+                isResizing = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                startW = el.offsetWidth;
+                startH = el.offsetHeight;
+                document.addEventListener('mousemove', handleResize);
+                document.addEventListener('mouseup', stopResize);
+            });
+
+            function handleResize(e) {
+                if (!isResizing) return;
+                requestAnimationFrame(() => {
+                    el.style.width = Math.max(250, startW + (e.clientX - startX)) + 'px';
+                    el.style.height = Math.max(200, startH + (e.clientY - startY)) + 'px';
+                });
+            }
+
+            function stopResize() {
+                isResizing = false;
+                document.removeEventListener('mousemove', handleResize);
+                document.removeEventListener('mouseup', stopResize);
+            }
+
+            el.addEventListener('mousedown', (e) => {
+                if (!config.isMinimal || e.target.closest('.no-drag') || e.target === resizer) return;
+                document.querySelectorAll('.glass-card').forEach(card => card.style.zIndex = "50");
+                el.style.zIndex = "100";
+                isDragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                startTop = el.offsetTop;
+                startLeft = el.offsetLeft;
+                document.addEventListener('mousemove', handleDrag);
+                document.addEventListener('mouseup', stopDrag);
+            });
+
+            function handleDrag(e) {
+                if (!isDragging) return;
+                requestAnimationFrame(() => {
+                    el.style.left = (startLeft + (e.clientX - startX)) + 'px';
+                    el.style.top = (startTop + (e.clientY - startY)) + 'px';
+                    el.style.margin = '0';
+                });
+            }
+
+            function stopDrag() {
+                isDragging = false;
+                document.removeEventListener('mousemove', handleDrag);
+                document.removeEventListener('mouseup', stopDrag);
+                const rect = el.getBoundingClientRect();
+                if (rect.left < -150 || rect.top < -150 || rect.right > window.innerWidth + 150 || rect.bottom > window.innerHeight + 150) {
+                    document.getElementById('errorOverlay').classList.add('active');
+                }
+            }
+        }
+
+        function toggleMinimalMode() {
+            config.isMinimal = !config.isMinimal;
+            document.body.classList.toggle('minimal-mode', config.isMinimal);
+            document.getElementById('minimalIcon').className = config.isMinimal ? 'fas fa-eye' : 'fas fa-eye-slash';
+            const timer = document.getElementById('timerSection');
+            const todo = document.getElementById('todoSection');
+            if (!config.isMinimal) { 
+                timer.style = ""; todo.style = ""; 
+            } else {
+                timer.style.width = "400px"; timer.style.height = "320px";
+                timer.style.top = "50px"; timer.style.left = "100px";
+                todo.style.width = "400px"; todo.style.height = "550px";
+                todo.style.top = "50px"; todo.style.left = "550px";
+            }
+        }
+
+        function saveSettings() {
+            config.pomo = parseInt(document.getElementById('pomoInput').value) || 25;
+            config.short = parseInt(document.getElementById('shortInput').value) || 5;
+            config.long = parseInt(document.getElementById('longInput').value) || 15;
+            const bgVal = document.getElementById('bgInput').value;
+            if (bgVal !== i18n[config.lang].bgLocal) config.background = bgVal || config.background;
+            config.opacity = parseFloat(document.getElementById('opacityInput').value);
+            if (!isRunning) { timeLeft = config[currentMode] * 60; updateDisplay(); }
+            applyConfig(); toggleSettings();
+        }
+
+        function toggleSettings() {
+            const modal = document.getElementById('settingsOverlay');
+            if (!modal.classList.contains('active')) {
+                document.getElementById('pomoInput').value = config.pomo;
+                document.getElementById('shortInput').value = config.short;
+                document.getElementById('longInput').value = config.long;
+                const isLocal = config.background.startsWith('data:');
+                document.getElementById('bgInput').value = isLocal ? i18n[config.lang].bgLocal : config.background;
+                document.getElementById('opacityInput').value = config.opacity;
+                document.getElementById('opacityVal').textContent = Math.round(config.opacity * 100) + "%";
+            }
+            modal.classList.toggle('active');
+        }
+
+        function updateDisplay() {
+            let m = Math.floor(timeLeft / 60);
+            let s = timeLeft % 60;
+            document.getElementById('timerDisplay').textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                clearInterval(timerId); isRunning = false;
+                document.getElementById('playIcon').className = 'fas fa-play';
+            } else {
+                isRunning = true;
+                document.getElementById('playIcon').className = 'fas fa-pause';
+                timerId = setInterval(() => {
+                    timeLeft--; updateDisplay();
+                    if (timeLeft <= 0) { clearInterval(timerId); isRunning = false; document.getElementById('playIcon').className = 'fas fa-play'; }
+                }, 1000);
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerId); isRunning = false;
+            document.getElementById('playIcon').className = 'fas fa-play';
+            timeLeft = config[currentMode] * 60; updateDisplay();
+        }
+
+        function setTime(mode) {
+            currentMode = mode; resetTimer(); applyConfig();
+            ['btnPomo', 'btnShort', 'btnLong'].forEach(id => {
+                const el = document.getElementById(id);
+                const active = id === 'btn' + mode.charAt(0).toUpperCase() + mode.slice(1);
+                el.classList.toggle('bg-white/10', active); el.classList.toggle('font-bold', active);
+            });
+        }
+
+        function addTodo() {
+            const input = document.getElementById('todoInput');
+            if (!input.value.trim()) return;
+            todos.push({ id: Date.now(), text: input.value.trim(), completed: false });
+            input.value = ''; renderTodos();
+        }
+
+        function renderTodos() {
+            const list = document.getElementById('todoList');
+            const t = i18n[config.lang];
+            if(!list) return;
+            list.innerHTML = todos.length === 0 ? `<div class="text-center py-10 opacity-20 italic text-lg no-drag">${t.todoEmpty}</div>` : 
+                todos.map(task => `
+                    <div class="todo-item flex items-center gap-4 p-4 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-all group">
+                        <button onclick="todos = todos.map(i => i.id === ${task.id} ? {...i, completed: !i.completed} : i); renderTodos();" class="w-7 h-7 rounded-lg border-2 border-white/20 flex items-center justify-center shrink-0 no-drag" style="${task.completed ? 'background-color:'+config.primaryColor+'; border-color:'+config.primaryColor+';' : ''}">
+                            ${task.completed ? '<i class="fas fa-check text-xs text-white"></i>' : ''}
+                        </button>
+                        <span class="flex-1 text-xl font-medium truncate ${task.completed ? 'opacity-30 line-through' : ''}">${task.text}</span>
+                        <button onclick="todos = todos.filter(i => i.id !== ${task.id}); renderTodos();" class="opacity-0 group-hover:opacity-100 text-red-400 p-2 transition-opacity no-drag"><i class="fas fa-trash-alt text-lg"></i></button>
+                    </div>
+                `).join('');
+            document.getElementById('todoCount').textContent = `${todos.length} ${t.todoCount}`;
+        }
+
+        // Logic Xác nhận xóa
+        function showConfirm() {
+            if (todos.length === 0) return;
+            document.getElementById('confirmOverlay').classList.add('active');
+        }
+
+        function hideConfirm() {
+            document.getElementById('confirmOverlay').classList.remove('active');
+        }
+
+        function clearAllTodos() {
+            todos = [];
+            renderTodos();
+            hideConfirm();
+        }
+
+        function fixFramePosition() {
+            const timer = document.getElementById('timerSection');
+            const todo = document.getElementById('todoSection');
+            timer.style.top = "50px"; timer.style.left = "100px";
+            todo.style.top = "50px"; todo.style.left = "550px";
+            document.getElementById('errorOverlay').classList.remove('active');
+        }
+
+        function hideError() { document.getElementById('errorOverlay').classList.remove('active'); }
+
+        // Color Picker Logic
+        document.querySelectorAll('.color-picker-btn[data-color]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.color-picker-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                config.primaryColor = btn.dataset.color;
+            });
+        });
+
+        document.getElementById('customColorPicker').addEventListener('input', (e) => {
+            config.primaryColor = e.target.value;
+            document.getElementById('customColorLabel').style.backgroundColor = e.target.value;
+        });
+
+        document.getElementById('opacityInput').addEventListener('input', (e) => {
+            document.getElementById('opacityVal').textContent = Math.round(e.target.value * 100) + "%";
+        });
+
+        document.getElementById('bgUploadInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    config.background = ev.target.result;
+                    document.getElementById('bgInput').value = i18n[config.lang].bgLocal;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function toggleTodoDisplay() {
+            config.showTodo = !config.showTodo;
+            applyConfig();
+        }
+
+        // Initialize
+        applyConfig();
+        updateDisplay();
+        renderTodos();
+        makeInteractable(document.getElementById("timerSection"));
+        makeInteractable(document.getElementById("todoSection"));
+    </script>
+</body>
+</html>
